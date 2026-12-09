@@ -1,0 +1,282 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Live Weather Dashboard</title>
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #4776e6, #8e54e9);
+    min-height: 100vh;
+    padding: 30px;
+}
+
+.container {
+    max-width: 800px;
+    margin: auto;
+    background: white;
+    padding: 35px;
+    border-radius: 20px;
+    text-align: center;
+}
+
+h1 {
+    color: #34446d;
+}
+
+.search-box {
+    display: flex;
+    gap: 10px;
+    margin: 25px 0;
+}
+
+input {
+    flex: 1;
+    padding: 15px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 16px;
+}
+
+button {
+    padding: 15px 25px;
+    background: #34446d;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #526da5;
+}
+
+#message {
+    margin: 15px;
+    color: #d33;
+}
+
+#weather {
+    display: none;
+    margin-top: 25px;
+}
+
+.weather-card {
+    background: #eef3ff;
+    padding: 20px;
+    border-radius: 12px;
+    margin: 10px 0;
+}
+
+#icon {
+    font-size: 55px;
+}
+
+#temperature {
+    font-size: 38px;
+    color: #34446d;
+}
+
+.forecast {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+}
+
+.day {
+    background: #eef3ff;
+    padding: 12px 5px;
+    border-radius: 10px;
+}
+
+@media(max-width: 550px) {
+    .forecast {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🌤️ Weather Dashboard</h1>
+<p>Check live weather around the world</p>
+
+<div class="search-box">
+<input type="text" id="cityInput" placeholder="Enter city name" value="Hyderabad">
+<button id="searchBtn">Search</button>
+</div>
+
+<p id="message"></p>
+
+<div id="weather">
+
+<div class="weather-card">
+<h2 id="city"></h2>
+<div id="icon"></div>
+<h2 id="temperature"></h2>
+<p id="condition"></p>
+<p id="humidity"></p>
+<p id="wind"></p>
+</div>
+
+<h2>5-Day Forecast</h2>
+<div id="forecast" class="forecast"></div>
+
+</div>
+</div>
+
+<script>
+
+const input = document.getElementById("cityInput");
+const button = document.getElementById("searchBtn");
+
+const message = document.getElementById("message");
+const weather = document.getElementById("weather");
+
+function getIcon(code) {
+    if (code === 0) return "☀️";
+    if ([1, 2].includes(code)) return "🌤️";
+    if (code === 3) return "☁️";
+    if ([45, 48].includes(code)) return "🌫️";
+    if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return "🌧️";
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return "❄️";
+    if ([95, 96, 99].includes(code)) return "⛈️";
+    return "🌡️";
+}
+
+function getCondition(code) {
+    if (code === 0) return "Clear Sky";
+    if ([1, 2, 3].includes(code)) return "Cloudy";
+    if ([45, 48].includes(code)) return "Fog";
+    if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return "Rainy";
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return "Snowy";
+    if ([95, 96, 99].includes(code)) return "Thunderstorm";
+    return "Weather Information";
+}
+
+async function searchWeather() {
+
+    const cityName = input.value.trim();
+
+    if (!cityName) {
+        message.textContent = "Please enter a city name.";
+        weather.style.display = "none";
+        return;
+    }
+
+    message.textContent = "Loading weather...";
+    weather.style.display = "none";
+    button.disabled = true;
+
+    try {
+
+        const geoURL =
+        "https://geocoding-api.open-meteo.com/v1/search?name="
+        + encodeURIComponent(cityName)
+        + "&count=1&language=en&format=json";
+
+        const geoResponse = await fetch(geoURL);
+
+        if (!geoResponse.ok) {
+            throw new Error("City search failed.");
+        }
+
+        const geoData = await geoResponse.json();
+
+        if (!geoData.results || geoData.results.length === 0) {
+            throw new Error("City not found. Try another city.");
+        }
+
+        const location = geoData.results[0];
+
+        const weatherURL =
+        "https://api.open-meteo.com/v1/forecast?latitude="
+        + location.latitude
+        + "&longitude="
+        + location.longitude
+        + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m"
+        + "&daily=weather_code,temperature_2m_max,temperature_2m_min"
+        + "&timezone=auto&forecast_days=5";
+
+        const response = await fetch(weatherURL);
+
+        if (!response.ok) {
+            throw new Error("Unable to get weather data.");
+        }
+
+        const data = await response.json();
+
+        const current = data.current;
+
+        document.getElementById("city").textContent =
+            location.name + ", " + (location.country || "");
+
+        document.getElementById("icon").textContent =
+            getIcon(current.weather_code);
+
+        document.getElementById("temperature").textContent =
+            Math.round(current.temperature_2m) + "°C";
+
+        document.getElementById("condition").textContent =
+            getCondition(current.weather_code);
+
+        document.getElementById("humidity").textContent =
+            "Humidity: " + current.relative_humidity_2m + "%";
+
+        document.getElementById("wind").textContent =
+            "Wind Speed: " + current.wind_speed_10m + " km/h";
+
+        const forecast = document.getElementById("forecast");
+        forecast.innerHTML = "";
+
+        for (let i = 0; i < data.daily.time.length; i++) {
+
+            const date = new Date(data.daily.time[i] + "T12:00:00");
+
+            const dayName = date.toLocaleDateString("en-US", {
+                weekday: "short"
+            });
+
+            forecast.innerHTML += `
+                <div class="day">
+                    <h3>${dayName}</h3>
+                    <p>${getIcon(data.daily.weather_code[i])}</p>
+                    <p>High: ${Math.round(data.daily.temperature_2m_max[i])}&deg;C</p>
+                    <p>Low: ${Math.round(data.daily.temperature_2m_min[i])}&deg;C</p>
+                </div>
+            `;
+        }
+
+        weather.style.display = "block";
+        message.textContent = "";
+
+    } catch (error) {
+
+        message.textContent = error.message;
+        weather.style.display = "none";
+
+    } finally {
+        button.disabled = false;
+    }
+}
+
+button.addEventListener("click", searchWeather);
+
+input.addEventListener("keydown", function(event) {
+    if (event.key === "Enter") {
+        searchWeather();
+    }
+});
+
+</script>
+
+</body>
+</html>
